@@ -1,3 +1,5 @@
 {
-  "Sandbox_ApocalypseBRFarmingSystem_Options": "ApocalipseBR Farming System"
+  "Sandbox_ApocalypseBRFarmingSystem_Options": "ApocalipseBR Farming System",
+  "Sandbox_ApocalypseBRFarmingSystem_EnableLogging": "Ativar logs do sistema de cultivo",
+  "Sandbox_ApocalypseBRFarmingSystem_EnableLogging_tooltip": "Registra diagnósticos e erros do sistema de cultivo no log do jogo."
 }

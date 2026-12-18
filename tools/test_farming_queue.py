@@ -131,7 +131,10 @@ function isClient() return false end
 function isServer() return serverMode == true end
 function getTimestampMs() return time end
 function print(message) table.insert(logs,message) end
-Events={OnTick={Add=function(fn) tickCallback=fn end}}
+Events={
+    OnTick={Add=function(fn) tickCallback=fn end},
+    OnInitWorld={Add=function(fn) initWorldCallback=fn end},
+}
 SandboxVars={PlantResilience=5,ApocalypseBRFarmingSystem={TimeBudgetMs=2,AdjustmentStep=5}}
 season={currentTemp=15,weather="cloudy"}
 RainManager={isRaining=function() return false end}
@@ -201,6 +204,8 @@ SFarmingSystem.instance=system
 main = (MEDIA / "lua/server/ApocalypseBR_FarmingSystem.lua").read_text()
 lua.execute(main)
 lua.execute(r'''
+initWorldCallback()
+assert(#logs==0)
 local p=setmetatable({health=50,waterLvl=50,state="seeded",object=makeObject()}, {__index=SPlantGlobalObject})
 system:newLuaObject(p)
 p:saveData(); p:saveData(); assert(p.object.sends==1)
@@ -232,6 +237,15 @@ hour=2; system:EveryTenMinutes(); tickCallback(); system:getLuaObjectAt(0,0,0)
 assert(system.hoursElapsed==11 and p.health==51.4 and p.waterLvl==49)
 system:removeLuaObject(p); system:newLuaObject(p)
 p:saveData(); assert(p.object.sends>=2)
+assert(#logs==0, "missing EnableLogging should suppress farming logs")
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=false
+initWorldCallback()
+system:EveryTenMinutes()
+assert(#logs==0, "disabled farming logging should suppress startup and boundary logs")
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=true
+initWorldCallback()
+assert(#logs==1 and string.find(logs[1],"patch installed",1,true))
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=false
 ''')
 # Chronological growth, weather, player edits, cleanup and sliced recovery.
 lua.execute(r'''
@@ -270,11 +284,18 @@ for i=1,100 do system:EveryTenMinutes() end
 for i=1,100 do tickCallback() end
 assert(math.abs(p.waterLvl-40)<1e-8)
 -- Errors retire the failed interval and restore the public clock, then recover.
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=true
 fresh(); p=crop(); p.fail=true; system:newLuaObject(p)
 for i=1,4 do system:EveryTenMinutes() end
 tickCallback(); p.fail=false
 for i=1,10 do tickCallback() end
 assert(math.abs(p.waterLvl-49.6)<1e-8 and system.hoursElapsed==0)
+local errorLogged=false
+for _,line in ipairs(logs) do
+    if string.find(line,"farming error=",1,true) then errorLogged=true end
+end
+assert(errorLogged)
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=false
 -- Empty watered furrows retain vanilla periodic drying before subsequent seeding.
 fresh(); p=crop(); p.state="plow"; system:newLuaObject(p)
 ZombRandFloat=function() return 0 end
@@ -282,12 +303,14 @@ hour=1; system:EveryTenMinutes(); hour=2; system:EveryTenMinutes()
 system:getLuaObjectAt(0,0,0); assert(p.waterLvl==49 and #system.plants==1)
 ZombRandFloat=function() return 0.5 end
 -- Adaptive cadence obeys configured bounds and rounds upward to ten minutes.
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=true
 SandboxVars.ApocalypseBRFarmingSystem.MinUpdateIntervalMinutes=35
 SandboxVars.ApocalypseBRFarmingSystem.MaxUpdateIntervalMinutes=20
 fresh(); p=crop(); system:newLuaObject(p); system:EveryTenMinutes()
 local found=false
 for _,line in ipairs(logs) do if string.find(line,"revisitMinutes=40",1,true) then found=true end end
 assert(found)
+SandboxVars.ApocalypseBRFarmingSystem.EnableLogging=false
 SandboxVars.ApocalypseBRFarmingSystem.MinUpdateIntervalMinutes=nil
 SandboxVars.ApocalypseBRFarmingSystem.MaxUpdateIntervalMinutes=nil
 -- An old eligible cleanup plot uses one sampled deadline and no crop callbacks.

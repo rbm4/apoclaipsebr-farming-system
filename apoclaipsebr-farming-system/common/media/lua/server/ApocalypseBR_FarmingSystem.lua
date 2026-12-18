@@ -11,6 +11,11 @@ local states = setmetatable({}, { __mode = "k" })
 local syncCache = setmetatable({}, { __mode = "k" })
 local activeContext
 
+local function loggingEnabled()
+    local options = SandboxVars and SandboxVars.ApocalypseBRFarmingSystem
+    return options and options.EnableLogging == true
+end
+
 local function optionInt(name, default, minimum, maximum)
     local options = SandboxVars and SandboxVars.ApocalypseBRFarmingSystem
     local value = math.floor(tonumber(options and options[name]) or default)
@@ -232,7 +237,9 @@ end
 
 local function reportError(q, message)
     q.errors = (q.errors or 0) + 1
-    if q.errors <= 3 then print("[" .. MODULE .. "] farming error=" .. tostring(message)) end
+    if q.errors <= 3 and loggingEnabled() then
+        print("[" .. MODULE .. "] farming error=" .. tostring(message))
+    end
 end
 
 local function flushPlantSyncs(q)
@@ -415,7 +422,6 @@ local function logBoundary(q, result)
         .. " maxVisitLagMinutes=" .. ((q.maxLag or 0) * 10)
         .. " simulatedIntervals=" .. (q.simulated or 0)
         .. " retainedWeatherIntervals=" .. (q.step - (q.pruned or 0)))
-    q.maxLag, q.simulated = 0, 0
     for _, phase in ipairs({ "update" }) do
         local stat = result.phases[phase]
         if stat then
@@ -429,14 +435,14 @@ local function logBoundary(q, result)
             .. " totalMs=" .. sync.totalMs .. " coalescedSaves=" .. (q.coalescedSaves or 0)
             .. " syncBacklog=" .. tostring(q.firstSync ~= nil))
     end
-    q.sync, q.errors, q.coalescedSaves = nil, 0, nil
     if result.backlog > 0 and result.cappedTicks > 0 then
         print("[" .. MODULE .. "] time budget saturated; adapting sweep cadence, inspect simulation lag")
     end
 end
 
 function SFarmingSystem:EveryTenMinutes()
-    local begin = getTimestampMs()
+    local log = loggingEnabled()
+    local begin = log and getTimestampMs()
     local q = stateFor(self)
     local result = Queue.boundary(q, optionInt("AdjustmentStep", 5, 1, 1000),
         optionInt("MaxOperationsPerTick", 10000, 1, 100000))
@@ -451,7 +457,9 @@ function SFarmingSystem:EveryTenMinutes()
             q.revisit = math.max(minimum, q.revisit - 1)
         end
     end
-    logBoundary(q, result)
+    if log then logBoundary(q, result) end
+    q.maxLag, q.simulated = 0, 0
+    q.sync, q.errors, q.coalescedSaves = nil, 0, nil
     local waterDue, healthDue = false, false
     local currentHour = math.floor(getGameTime():getTimeOfDay())
     if currentHour ~= self.previousHour then
@@ -488,8 +496,10 @@ function SFarmingSystem:EveryTenMinutes()
     local floor = q.count == 0 and q.step or (q.completedFloor or 0)
     for step = (q.pruned or 0) + 1, floor do q.history[step] = nil end
     q.pruned = floor
-    print("[" .. MODULE .. "] enqueueMs=" .. (getTimestampMs() - begin)
-        .. " plants=" .. q.count .. " queuedOps=" .. q.remaining)
+    if log then
+        print("[" .. MODULE .. "] enqueueMs=" .. (getTimestampMs() - begin)
+            .. " plants=" .. q.count .. " queuedOps=" .. q.remaining)
+    end
 end
 
 Events.OnTick.Add(function()
@@ -501,4 +511,8 @@ Events.OnTick.Add(function()
     end, flushPlantSyncs, q.syncBacklog)
     q.syncBacklog = q.firstSync ~= nil
 end)
-print("[" .. MODULE .. "] adaptive farming queue patch installed")
+Events.OnInitWorld.Add(function()
+    if loggingEnabled() then
+        print("[" .. MODULE .. "] adaptive farming queue patch installed")
+    end
+end)

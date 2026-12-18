@@ -19,3 +19,7 @@ option ApocalypseBRFarmingSystem.AdjustmentStep = {
 option ApocalypseBRFarmingSystem.MaxOperationsPerTick = {
 	type = integer, min = 1, max = 100000, default = 10000, page = ApocalypseBRFarmingSystem_Options, translation = ApocalypseBRFarmingSystem_MaxOperationsPerTick,
 }
+
+option ApocalypseBRFarmingSystem.EnableLogging = {
+	type = boolean, default = false, page = ApocalypseBRFarmingSystem_Options, translation = ApocalypseBRFarmingSystem_EnableLogging,
+}

@@ -1,5 +1,7 @@
 {
   "Sandbox_ApocalypseBRFarmingSystem_Options": "ApocalipseBR Farming System",
+  "Sandbox_ApocalypseBRFarmingSystem_EnableLogging": "Enable farming system logs",
+  "Sandbox_ApocalypseBRFarmingSystem_EnableLogging_tooltip": "Writes farming diagnostics and errors to the game log.",
   "Sandbox_ApocalypseBRFarmingSystem_TimeBudgetMs": "Farming time budget per tick (ms)",
   "Sandbox_ApocalypseBRFarmingSystem_TimeBudgetMs_tooltip": "Stops starting new farming operations after this time. One operation can exceed the limit. Increase only if backlog persists and the server has spare processing time. Default: 2 ms.",
   "Sandbox_ApocalypseBRFarmingSystem_AdjustmentStep": "Adaptive operation adjustment step",

@@ -29,6 +29,7 @@ Inactive plots do not receive the growing-crop simulation path or a second whole
 | MaxUpdateIntervalMinutes | 60 | Longest adaptive sweep request interval; never below the minimum. |
 | AdjustmentStep | 5 | Operation-quota adjustment when throughput is quota-limited. |
 | MaxOperationsPerTick | 10000 | Maximum tuned plant visits per tick, not a population limit. |
+| EnableLogging | false | Writes farming diagnostics and errors to the game log. |
 
 Intervals round up to multiples of ten game minutes. The allowance starts at 25. Unfinished work increases it only when the prior interval was not time-capped. Finishing with more than 10% of ticks to spare lowers it, down to one. When a sweep request is due, time-capped pending work lengthens the revisit interval by ten game minutes; an empty queue with more than 30% of ticks to spare shortens it. The configured interval range bounds request cadence, not actual simulation lag under overload.
 
@@ -52,7 +53,7 @@ The farming clock and active context are restored even when a callback fails. An
 
 ## Logs and validation
 
-Each boundary reports quota changes, estimated pending visits, job count, processed/skipped visits, time-capped ticks, maximum batch time and errors. Phase `update` measures background catch-up. On multiplayer servers, the sync line reports publication time separately, along with `coalescedSaves` for repeated saves absorbed by the queue and `syncBacklog` for pending publications at the boundary.
+Enable `ApocalypseBRFarmingSystem.EnableLogging` to see farming logs. Each boundary then reports quota changes, estimated pending visits, job count, processed/skipped visits, time-capped ticks, maximum batch time and errors. Phase `update` measures background catch-up. On multiplayer servers, the sync line reports publication time separately, along with `coalescedSaves` for repeated saves absorbed by the queue and `syncBacklog` for pending publications at the boundary.
 
 Additional fields:
 
